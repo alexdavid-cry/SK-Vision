@@ -136,7 +136,7 @@ button.sel{border-color:var(--acc);color:var(--acc)}
     <h3>Browser</h3>
     <div class="row"><input id="wurl" placeholder="Website or search" inputmode="url" autocomplete="off" autocapitalize="off"><button data-act="wOpenUrl">Open</button></div>
     <h3>Screens</h3>
-    <div class="row"><button data-act="recenter">Bring all here</button><button data-act="wx" id="bWx">Hide weather</button><button data-act="clearObj">Remove 3D objects</button><button data-act="skel">Hide hands</button><button data-act="swapLR">Swap left/right</button><button data-act="resetLayout">Reset layout</button><button data-act="beep">Sound test</button></div>
+    <div class="row"><button data-act="recenter">Bring all here</button><button data-act="wx" id="bWx">Hide weather</button><button data-act="clearObj">Remove 3D objects</button><button data-act="skel">Hide hands</button><button data-act="swapLR">Swap left/right</button><button data-act="mirror" id="bMirror">Mirror: Off</button><button data-act="resetLayout">Reset layout</button><button data-act="beep">Sound test</button></div>
     <h3>Drawings</h3>
     <div class="row"><button data-act="clearDraw">Clear drawings</button><button data-act="keepDraw" id="bKeep">Keep drawings: Off</button></div>
     <h3>Play a YouTube link</h3>
@@ -675,6 +675,7 @@ const acts = {
   stSym: e => stockChart(e.dataset.s, e.dataset.n), stOverview: () => stockOverview(), stClose: () => { stocks.element.hidden = true; },
   kStock: () => { let t = kText.trim().toUpperCase().replace(/\s+/g, ''); if (!t) return toast('Type a stock symbol, like AAPL or BTCUSD'); stockChart(t, t); front(stocks); },
   swapLR: () => { swapLR = !swapLR; toast('Swapped. Your hands are now labelled the other way'); },
+  mirror: () => { mirror = !mirror; try { localStorage.setItem('skv-mirror', mirror ? '1' : ''); } catch {} applyMirror(); toast(mirror ? 'Mirror mode on: the picture and your hands are flipped' : 'Mirror mode off: normal view'); },
   recenter: () => { layout(); objects.forEach((o, i) => o.position.copy(flatFwd().applyAxisAngle(UP, (i - (objects.length - 1) / 2) * .35)).multiplyScalar(900)); toast('Moved everything in front of you'); },
   skel: e => { showSkel = !showSkel; e.textContent = showSkel ? 'Hide hands' : 'Show hands'; },
   wx: e => { wx.element.hidden = !wx.element.hidden; e.textContent = wx.element.hidden ? 'Show weather' : 'Hide weather'; },
@@ -758,8 +759,12 @@ const PALM = [0, 1, 5, 9, 13, 17];
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 function toScr(p){
   const vw = cam.videoWidth, vh = cam.videoHeight, s = Math.max(W / vw, H / vh);
-  return [p.x * vw * s + (W - vw * s) / 2, p.y * vh * s + (H - vh * s) / 2];
+  return [(mirror ? 1 - p.x : p.x) * vw * s + (W - vw * s) / 2, p.y * vh * s + (H - vh * s) / 2];
 }
+/* mirror mode: flips the camera picture and the tracked hands left-right, for front cameras and PC webcams */
+let mirror = false; try { mirror = localStorage.getItem('skv-mirror') === '1'; } catch {}
+function applyMirror(){ cam.style.transform = mirror ? 'scaleX(-1)' : ''; const b = $('#bMirror'); if (b) b.textContent = 'Mirror: ' + (mirror ? 'On' : 'Off'); }
+applyMirror();
 async function loadHands(st){
   const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
   const {FilesetResolver, HandLandmarker} = await import(base + '/vision_bundle.mjs');
@@ -991,7 +996,7 @@ const PNAME = {vid: '▶ YouTube', info: 'Hand controls', clock: '', wx: '', web
 function snapshot(){
   const c = document.createElement('canvas'); c.width = W * DPR; c.height = H * DPR;
   const x = c.getContext('2d'); x.scale(DPR, DPR);
-  if (world === 'room' && cam.videoWidth){ const vw = cam.videoWidth, vh = cam.videoHeight, s = Math.max(W / vw, H / vh); x.drawImage(cam, (W - vw * s) / 2, (H - vh * s) / 2, vw * s, vh * s); }
+  if (world === 'room' && cam.videoWidth){ const vw = cam.videoWidth, vh = cam.videoHeight, s = Math.max(W / vw, H / vh); x.save(); if (mirror){ x.translate(W, 0); x.scale(-1, 1); } x.drawImage(cam, (W - vw * s) / 2, (H - vh * s) / 2, vw * s, vh * s); x.restore(); }
   else { x.drawImage(env, 0, 0, W, H); }
   for (const [k, o] of Object.entries(NAMED)){
     const el = o.element; if (el.hidden) continue;
